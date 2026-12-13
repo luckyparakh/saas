@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+const devDBURL = "postgres://pulse:pulse@localhost:5432/"
+
 type Config struct {
 	Service         string // billing or monitor
 	Env             string //dev or prod
@@ -45,7 +47,7 @@ func Load(service, addr string, getenv func(string) string) (Config, error) {
 	c.ShutdownTimeout = d
 	switch c.Env {
 	case "dev":
-		c.DatabaseURL = or(c.DatabaseURL, "postgres://pulse:pulse@localhost:5432/"+service)
+		c.DatabaseURL = or(c.DatabaseURL, devDBURL+service)
 	case "prod":
 		if c.DatabaseURL == "" {
 			errs = append(errs, errors.New("DATABASE_URL is required in prod"))
