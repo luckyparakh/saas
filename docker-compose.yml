@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: pulse
+      POSTGRES_PASSWORD: pulse
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./deploy/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+    #it forces a TCP connection. On first boot, the temporary init server answers only on the Unix socket, so without -h the check would pass before init.sql finishes.
+# On the first boot (empty data folder), the Postgres image starts Postgres twice. 
+#     1. create the data folder
+# 2. start a TEMPORARY server: Unix socket only, no TCP   ← init.sql runs here
+# 3. run init.sql (CREATE DATABASE identity)
+# 4. stop the temporary server
+# 5. start the REAL server: TCP on port 5432              ← your app can connect from here
+# Without -h, pg_isready connects through the Unix socket. It says "ready" during step 2, while init is still running. The healthcheck passes too early
+      test: ["CMD", "pg_isready -h localhost -U pulse -d identity"]
+      interval: 2s
+      retries: 15
