@@ -18,5 +18,5 @@ test-race:
 # When make run go run it runs it as child shell while exec makes shell as binary shell, so ctrl+c goes directly to bin wherewas in case of run it goes to child shell.
 # it very important to have clean shutdown.
 run-%:
-	go build -o bin/$* ./cmd/$*
-	exec bin/$*
+	go build -o ./bin/$*.exe ./cmd/$*
+	exec ./bin/$*.exe

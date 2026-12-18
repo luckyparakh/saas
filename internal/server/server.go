@@ -30,7 +30,7 @@ func New(log *slog.Logger) *Server {
 
 // Check health of service only
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"res": "ok"})
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 // Check readiness of service by checking its dependencies like DB etc.
