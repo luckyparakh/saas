@@ -1,4 +1,4 @@
-.PHONY: up down test test-race
+.PHONY: up down proto test test-race
 
 up:
 	docker compose up -d --wait
@@ -6,6 +6,10 @@ up:
 # -v means remove named volumes also
 down:
 	docker compose down -v
+
+proto:
+	buf lint
+	buf generate
 
 test:
 	go test ./...
