@@ -74,8 +74,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) Run(ctx context.Context, addr string, grace time.Duration) error {
+	// Uses HTTP/1.1 and HTTP/2 unencrypted
+	// By default go server HTTP/2 with TLS 
+	// but in our internal network services can talk over HTTP/2 W/O TLS, as it support many call on same connection and GRPC needs it
+	// HTTP/2 w/o tls is called as h2c (http with cleartext).
+	protocol := new(http.Protocols)
+	protocol.SetHTTP1(true)
+	protocol.SetUnencryptedHTTP2(true)
 	srv := http.Server{
 		Handler:           s,
+		Protocols:         protocol,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,

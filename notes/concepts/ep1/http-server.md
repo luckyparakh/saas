@@ -233,3 +233,80 @@ keeps the server's own messages in the same JSON logs; the buffer of 1 lets the 
 goroutine exit when nobody listens; and `Shutdown` refuses new requests, waits for
 in-flight ones up to the grace period, returns `nil` or the context's error, and never
 kills requests itself.
+
+---
+
+## 5. Added in episode 2: HTTP/2 without TLS (h2c)
+
+```go
+protocol := new(http.Protocols)
+protocol.SetHTTP1(true)            // curl, .http files, Connect over HTTP/1.1 keep working
+protocol.SetUnencryptedHTTP2(true) // h2c: HTTP/2 on plain http://
+srv := http.Server{ Protocols: protocol, ... }
+```
+
+### Real measurement (Go 1.27.1, scratchpad, 2026-12-24)
+
+A server that answers every call after 200 ms, one warm-up call, then **10 calls at once**:
+
+```
+HTTP/1.1 client:             10 TCP connections   took 220ms
+h2c client (HTTP/2, no TLS):  1 TCP connection    took 230ms
+```
+
+The speed is the same, but **1 connection instead of 10**. Without the warm-up, h2c also opened 10, because
+all calls started before any connection existed. Once a connection is open, HTTP/2 reuses it.
+
+### HTTP/1.1 vs HTTP/2
+
+- **HTTP/1.1** is a single-lane road: **one call at a time per connection**. Ten calls at once
+  need ten connections, each with a handshake, memory, and a slot in the server's limits.
+- **HTTP/2** is a motorway with one entrance: each call becomes small numbered **frames** (a stream
+  ID per call), and frames from many calls take turns on **one connection** (*multiplexing*).
+  It also compresses headers and allows streams in both directions.
+
+```
+HTTP/1.1  conn1: [call A..........]
+          conn2: [call B..........]        ← 10 calls = 10 connections
+HTTP/2    conn1: [A1][B1][C1][A2][C2][B2]  ← 10 calls, 1 connection, interleaved
+```
+
+It's **many calls on one connection**, not "on one port". A port is just an address; even
+HTTP/1.1 serves many connections on one port.
+
+### Why gRPC requires HTTP/2
+
+1. **Streams:** client, server and bidirectional streaming need both sides sending at once on one call.
+2. **Trailers:** gRPC sends the call's status (`grpc-status`) *after* the body, in trailing
+   headers. HTTP/1.1 tooling handles trailers poorly. *(From memory, not checked against the gRPC docs.)*
+
+So a **gRPC client only speaks HTTP/2**. The **Connect protocol** also works over HTTP/1.1 for unary
+calls (status in the normal HTTP code), which is why `SetHTTP1(true)` stays on.
+
+### h2 vs h2c
+
+| Name | Meaning |
+| --- | --- |
+| **h2** | HTTP/2 inside TLS (encrypted). What browsers use |
+| **h2c** | HTTP/2 over cleartext TCP: no TLS |
+
+- **By default, Go only speaks HTTP/2 over TLS.** Plain `http://` gets HTTP/1.1. `SetUnencryptedHTTP2(true)`
+  turns h2c on (`go doc`: "adds or removes unencrypted HTTP/2"). Before `http.Protocols`
+  (Go 1.24, from memory) this needed the `x/net/http2/h2c` wrapper.
+- **The client must opt in too.** A client without `SetUnencryptedHTTP2(true)` on its transport
+  speaks HTTP/1.1 even to an h2c server (the "HTTP/1.1 client" line above).
+- **Browsers never use h2c.** It's only for service-to-service traffic.
+
+### Why no TLS inside, and the trade-off
+
+The usual reasoning: TLS ends **at the edge** (the gateway or load balancer handles HTTPS from the
+internet), and services talk plainly inside the private network. That's simpler, with no
+certificates per service.
+
+**The trade-off:** anyone *inside* the network can read the traffic. Zero-trust setups encrypt
+service-to-service traffic too, usually with **mTLS** from a service mesh (Istio, Linkerd), with no
+application code change. Say this trade-off out loud in design reviews.
+
+**In one line:** h2c lets our services use HTTP/2 (many calls on one connection, and gRPC
+clients can connect) over plain `http://` inside the private network, while HTTP/1.1 stays on
+for curl and simple clients.

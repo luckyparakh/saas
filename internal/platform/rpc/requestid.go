@@ -26,7 +26,7 @@ func RequestID(ctx context.Context) string {
 }
 
 // NewRequestID returns a random ID, 26 letters and digits.
-// Will be used when client sends on reqID
+// Will be used when client sends no reqID
 func NewRequestID() string {
 	return rand.Text()
 }

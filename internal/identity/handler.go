@@ -52,9 +52,17 @@ func (h *Handler) CreateOrganization(ctx context.Context, req *v1.CreateOrganiza
 	return &v1.CreateOrganizationResponse{Organization: toProto(org)}, nil
 }
 
-// func (h *Handler) GetOrganization(context.Context, *v1.GetOrganizationRequest) (*v1.GetOrganizationResponse, error) {
-
-// }
+func (h *Handler) GetOrganization(ctx context.Context, req *v1.GetOrganizationRequest) (*v1.GetOrganizationResponse, error) {
+	id, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, invalid("id must be a UUID")
+	}
+	org, err := h.store.GetOrganization(ctx, id)
+	if err != nil {
+		return nil, coded(err)
+	}
+	return &v1.GetOrganizationResponse{Organization: toProto(org)}, nil
+}
 
 func invalid(msg string) error {
 	// can return plain Go error but user will get code as unknown

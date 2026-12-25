@@ -7,3 +7,5 @@ GET {{identity}}/healthz
 ### readiness
 # @name readyz
 GET {{identity}}/readyz
+
+@name create
