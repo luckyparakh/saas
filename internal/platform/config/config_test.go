@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -65,7 +66,7 @@ func TestLoad(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, err := Load(tt.service, tt.addr, func(s string) string { return tt.kvMap[s] })
+			c, err := Load(tt.service, tt.addr, func(s string) string { return tt.kvMap[s] }, DATABASE)
 			if tt.wantErr == "" && err != nil {
 				t.Fatalf("Got Error %s", err)
 			}
@@ -85,5 +86,19 @@ func TestLoad(t *testing.T) {
 			}
 		},
 		)
+	}
+}
+
+func TestLoadNeeds(t *testing.T) {
+	kvMap := map[string]string{
+		"PULSE_ENV": "prod",
+	}
+	if _, err := Load("identity", ":8081", func(s string) string { return kvMap[s] }); err != nil {
+		t.Fatalf("with no need, got %v", err)
+	}
+
+	_, err := Load("identity", ":8081", func(s string) string { return kvMap[s] }, DATABASE)
+	if err == nil || !strings.Contains(err.Error(),"DATABASE"){
+		t.Fatalf("with no need, got %v", err)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 )
 
@@ -14,6 +15,7 @@ type Config struct {
 	Env             string //dev or prod
 	HTTPAddr        string
 	DatabaseURL     string
+	IdentityURL     string
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
 }
@@ -25,15 +27,23 @@ func or(v, def string) string {
 	return v
 }
 
+type Need int
+
+const (
+	DATABASE Need = iota
+	IDENTITY
+)
+
 // Passing getEnv as param makes testing easy, while testing need any fake func can be passed.
 // getENv has same signrature as that of os.Getenv
-func Load(service, addr string, getenv func(string) string) (Config, error) {
+func Load(service, addr string, getenv func(string) string, needs ...Need) (Config, error) {
 	var errs []error
 	c := Config{
 		Service:     service,
 		HTTPAddr:    or(getenv("HTTP_ADDR"), addr),
 		Env:         or(getenv("PULSE_ENV"), "dev"),
 		DatabaseURL: getenv("DATABASE_URL"),
+		IdentityURL: getenv("IDENTITY_URL"),
 	}
 
 	//Validations
@@ -48,8 +58,12 @@ func Load(service, addr string, getenv func(string) string) (Config, error) {
 	switch c.Env {
 	case "dev":
 		c.DatabaseURL = or(c.DatabaseURL, devDBURL+service)
+		c.IdentityURL = or(c.IdentityURL, "http://localhost:8081")
 	case "prod":
-		if c.DatabaseURL == "" {
+		if c.DatabaseURL == "" && slices.Contains(needs, DATABASE) {
+			errs = append(errs, errors.New("DATABASE_URL is required in prod"))
+		}
+		if c.IdentityURL == "" && slices.Contains(needs, IDENTITY) {
 			errs = append(errs, errors.New("DATABASE_URL is required in prod"))
 		}
 	default:

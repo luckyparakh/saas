@@ -23,7 +23,7 @@ func main() {
 	}
 }
 func run() error {
-	cfg, err := config.Load("identity", ":8081", os.Getenv)
+	cfg, err := config.Load("identity", ":8081", os.Getenv, config.DATABASE)
 	if err != nil {
 		return err
 	}
